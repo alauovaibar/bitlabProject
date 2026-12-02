@@ -1,0 +1,13 @@
+with-expecter: true
+dir: internal/mocks
+outpkg: mocks
+mockname: "Mock{{.InterfaceName}}"
+filename: "mock_{{.InterfaceNameSnake}}.go"
+packages:
+  bitlabProject/internal/repository:
+    interfaces:
+      UserRepository:
+      SessionRepository:
+  bitlabProject/internal/service:
+    interfaces:
+      AuthService:
