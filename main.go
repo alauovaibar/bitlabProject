@@ -11,7 +11,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 
+	_ "bitlabProject/docs"
 	"bitlabProject/internal/database"
 	"bitlabProject/internal/handler"
 	"bitlabProject/internal/logger"
@@ -93,6 +96,7 @@ func main() {
 	router.NoRoute(middleware.NoRouteHandler(log))
 	router.NoMethod(middleware.NoMethodHandler(log))
 
+	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	router.GET("/health", systemHandler.Health)
 
 	apiV1 := router.Group("/api/v1")
