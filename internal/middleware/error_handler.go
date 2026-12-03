@@ -12,6 +12,9 @@ import (
 	"bitlabProject/internal/dto"
 )
 
+// internalErrorMessage is the only message returned to clients for 5xx responses.
+const internalErrorMessage = "An internal server error occurred. Please try again later."
+
 // RecoveryAndErrorHandler handles panics (500) and errors attached to gin.Context via c.Error(err).
 func RecoveryAndErrorHandler(log *logrus.Logger) gin.HandlerFunc {
 	if log == nil {
@@ -32,7 +35,7 @@ func RecoveryAndErrorHandler(log *logrus.Logger) gin.HandlerFunc {
 				c.AbortWithStatusJSON(http.StatusInternalServerError, dto.ErrorResponse{
 					Status:  http.StatusInternalServerError,
 					Error:   http.StatusText(http.StatusInternalServerError),
-					Message: "An unexpected error occurred. Please try again later.",
+					Message: internalErrorMessage,
 				})
 			}
 		}()
@@ -51,11 +54,17 @@ func RecoveryAndErrorHandler(log *logrus.Logger) gin.HandlerFunc {
 
 			var appErr *apperrors.AppError
 			if errors.As(err, &appErr) {
-				if appErr.Status >= 500 {
+				if appErr.Status >= http.StatusInternalServerError {
+					// Never expose internal details (DB errors, etc.) to the client: log them, return a generic message.
 					entry.WithField("status", appErr.Status).Error("Handled application error")
-				} else {
-					entry.WithField("status", appErr.Status).Warn("Handled client application error")
+					c.JSON(appErr.Status, dto.ErrorResponse{
+						Status:  appErr.Status,
+						Error:   appErr.Title,
+						Message: internalErrorMessage,
+					})
+					return
 				}
+				entry.WithField("status", appErr.Status).Warn("Handled client application error")
 				c.JSON(appErr.Status, dto.ErrorResponse{
 					Status:  appErr.Status,
 					Error:   appErr.Title,
@@ -86,7 +95,7 @@ func RecoveryAndErrorHandler(log *logrus.Logger) gin.HandlerFunc {
 				c.JSON(http.StatusInternalServerError, dto.ErrorResponse{
 					Status:  http.StatusInternalServerError,
 					Error:   http.StatusText(http.StatusInternalServerError),
-					Message: "An internal server error occurred.",
+					Message: internalErrorMessage,
 				})
 			}
 		}
