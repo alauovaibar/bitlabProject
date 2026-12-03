@@ -14,6 +14,7 @@ import (
 
 	"bitlabProject/internal/database"
 	"bitlabProject/internal/logger"
+	"bitlabProject/migrations"
 )
 
 func getEnv(key, defaultVal string) string {
@@ -48,7 +49,7 @@ func main() {
 	}
 	defer sqlDB.Close()
 
-	if err := database.RunGooseMigrations(db, nil, "migrations", log); err != nil {
+	if err := database.RunGooseMigrations(db, migrations.FS, ".", log); err != nil {
 		log.WithError(err).Fatal("[main-service] Database migration failed, exiting")
 	}
 
