@@ -89,7 +89,7 @@ func main() {
 	router := gin.New()
 	router.HandleMethodNotAllowed = true
 
-	router.Use(middleware.RecoveryAndErrorHandler(log))
+	router.Use(middleware.LoggerMiddleware(log), middleware.RecoveryAndErrorHandler(log))
 	router.NoRoute(middleware.NoRouteHandler(log))
 	router.NoMethod(middleware.NoMethodHandler(log))
 
