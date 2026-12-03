@@ -13,9 +13,24 @@ import (
 	"github.com/sirupsen/logrus"
 
 	"bitlabProject/internal/database"
+	"bitlabProject/internal/handler"
 	"bitlabProject/internal/logger"
+	"bitlabProject/internal/middleware"
+	"bitlabProject/internal/repository"
+	"bitlabProject/internal/service"
 	"bitlabProject/migrations"
 )
+
+// @title           Bitlab Main Service API
+// @version         1.0
+// @description     Learning Management System Main Service for managing courses, chapters, and lessons using Gin, GORM, Goose, PostgreSQL, and Logrus.
+// @termsOfService  http://swagger.io/terms/
+
+// @contact.name   Aibar Alauov
+// @contact.email  alauovajbar@gmail.com
+
+// @host      localhost:8080
+// @BasePath  /
 
 func getEnv(key, defaultVal string) string {
 	if val := os.Getenv(key); val != "" {
@@ -53,14 +68,70 @@ func main() {
 		log.WithError(err).Fatal("[main-service] Database migration failed, exiting")
 	}
 
+	// Repositories
+	courseRepo := repository.NewCourseRepository(db)
+	chapterRepo := repository.NewChapterRepository(db)
+	lessonRepo := repository.NewLessonRepository(db)
+
+	// Services
+	courseSvc := service.NewCourseService(courseRepo, log)
+	chapterSvc := service.NewChapterService(chapterRepo, courseRepo, log)
+	lessonSvc := service.NewLessonService(lessonRepo, chapterRepo, log)
+
+	// Handlers
+	courseHandler := handler.NewCourseHandler(courseSvc, log)
+	chapterHandler := handler.NewChapterHandler(chapterSvc, log)
+	lessonHandler := handler.NewLessonHandler(lessonSvc, log)
+	systemHandler := handler.NewSystemHandler(log)
+
+	// Configure Gin
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
-	router.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"status":  "ok",
-			"service": "main-service",
-		})
-	})
+	router.HandleMethodNotAllowed = true
+
+	router.Use(middleware.RecoveryAndErrorHandler(log))
+	router.NoRoute(middleware.NoRouteHandler(log))
+	router.NoMethod(middleware.NoMethodHandler(log))
+
+	router.GET("/health", systemHandler.Health)
+
+	apiV1 := router.Group("/api/v1")
+	{
+		courses := apiV1.Group("/courses")
+		{
+			courses.POST("", courseHandler.Create)
+			courses.GET("", courseHandler.GetAll)
+			courses.GET("/:id", courseHandler.GetByID)
+			courses.PUT("/:id", courseHandler.Update)
+			courses.DELETE("/:id", courseHandler.Delete)
+			courses.GET("/:id/chapters", chapterHandler.GetByCourseID)
+		}
+
+		chapters := apiV1.Group("/chapters")
+		{
+			chapters.POST("", chapterHandler.Create)
+			chapters.GET("", chapterHandler.GetAll)
+			chapters.GET("/:id", chapterHandler.GetByID)
+			chapters.PUT("/:id", chapterHandler.Update)
+			chapters.DELETE("/:id", chapterHandler.Delete)
+			chapters.GET("/:id/lessons", lessonHandler.GetByChapterID)
+		}
+
+		lessons := apiV1.Group("/lessons")
+		{
+			lessons.POST("", lessonHandler.Create)
+			lessons.GET("", lessonHandler.GetAll)
+			lessons.GET("/:id", lessonHandler.GetByID)
+			lessons.PUT("/:id", lessonHandler.Update)
+			lessons.DELETE("/:id", lessonHandler.Delete)
+		}
+
+		debug := apiV1.Group("/debug")
+		{
+			debug.GET("/panic-500", systemHandler.TriggerPanic500)
+			debug.GET("/error-500", systemHandler.TriggerError500)
+		}
+	}
 
 	server := &http.Server{
 		Addr:    ":" + port,
