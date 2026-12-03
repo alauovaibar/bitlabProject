@@ -1,56 +1,39 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: auth-postgres
+    container_name: bitlab-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: aibar
-      POSTGRES_PASSWORD: qwerty
-      POSTGRES_DB: auth-db
+      POSTGRES_USER: bitlab
+      POSTGRES_PASSWORD: bitlab
+      POSTGRES_DB: bitlab_main
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U aibar -d auth-db"]
+      test: ["CMD-SHELL", "pg_isready -U bitlab -d bitlab_main"]
       interval: 5s
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:7-alpine
-    container_name: auth-redis
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    volumes:
-      - redisdata:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
   app:
+    image: aibaralauov/bitlab-main-service:latest
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: auth-service-app
+    container_name: bitlab-main-service
     restart: unless-stopped
     ports:
-      - "8081:8081"
+      - "8080:8080"
     environment:
-      PORT: "8081"
-      POSTGRES_DSN: "postgres://aibar:qwerty@postgres:5432/auth-db?sslmode=disable"
-      REDIS_ADDR: "redis:6379"
-      JWT_SECRET: "super-secret-bank-auth-key-32-bytes!"
+      PORT: "8080"
+      POSTGRES_DSN: "postgres://bitlab:bitlab@postgres:5432/bitlab_main?sslmode=disable"
+      LOG_LEVEL: "info"
+      LOG_FORMAT: "text"
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
 
 volumes:
   pgdata:
-  redisdata:

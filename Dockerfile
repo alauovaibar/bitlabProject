@@ -14,22 +14,22 @@ RUN go mod download
 COPY . .
 
 # Build statically linked binary
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /app/auth-service .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /app/main-service .
 
 # Run stage
 FROM alpine:3.20
 
 WORKDIR /app
 
-# Add ca-certificates for TLS
+# Add ca-certificates and timezone data
 RUN apk --no-cache add ca-certificates tzdata
 
 # Copy compiled binary and migrations
-COPY --from=builder /app/auth-service /app/auth-service
+COPY --from=builder /app/main-service /app/main-service
 COPY --from=builder /app/migrations /app/migrations
 
 # Expose default port
-EXPOSE 8081
+EXPOSE 8080
 
 # Run the binary
-CMD ["/app/auth-service"]
+CMD ["/app/main-service"]
